@@ -1,0 +1,90 @@
+package dev.noxa.client;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
+
+public final class NoxaClient implements ClientModInitializer {
+    private static KeyMapping toggleHud;
+    private static KeyMapping toggleSprint;
+
+    private static boolean hudEnabled = true;
+    private static boolean toggleSprintEnabled = false;
+
+    @Override
+    public void onInitializeClient() {
+        toggleHud = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+            "key.noxa.toggle_hud",
+            GLFW.GLFW_KEY_RIGHT_SHIFT,
+            "category.noxa"
+        ));
+
+        toggleSprint = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+            "key.noxa.toggle_sprint",
+            GLFW.GLFW_KEY_UNKNOWN,
+            "category.noxa"
+        ));
+
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (toggleHud.consumeClick()) {
+                hudEnabled = !hudEnabled;
+            }
+
+            while (toggleSprint.consumeClick()) {
+                toggleSprintEnabled = !toggleSprintEnabled;
+            }
+
+            if (client.player != null && toggleSprintEnabled
+                && client.player.input.hasForwardImpulse()) {
+                client.options.keySprint.setDown(true);
+            }
+        });
+
+        HudRenderCallback.EVENT.register(
+            (drawContext, tickCounter) -> renderHud(drawContext)
+        );
+    }
+
+    private static void renderHud(GuiGraphics graphics) {
+        if (!hudEnabled) return;
+
+        Minecraft client = Minecraft.getInstance();
+
+        if (client.player == null || client.options.hideGui) return;
+
+        int x = 8;
+        int y = 8;
+
+        graphics.fill(x - 4, y - 4, x + 122, y + 48, 0x990B0B14);
+        graphics.fill(x - 4, y - 4, x + 122, y - 2, 0xFF9B6BFF);
+
+        graphics.drawString(
+            client.font,
+            Component.literal("NOXA CLIENT"),
+            x, y, 0xFFC9A7FF, false
+        );
+
+        graphics.drawString(
+            client.font,
+            Component.literal("FPS  " + client.getFps()),
+            x, y + 13, 0xFFFFFFFF, false
+        );
+
+        graphics.drawString(
+            client.font,
+            Component.literal(
+                "XYZ  " +
+                (int) client.player.getX() + " / " +
+                (int) client.player.getY() + " / " +
+                (int) client.player.getZ()
+            ),
+            x, y + 26, 0xFFD4D4E0, false
+        );
+    }
+}
